@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Joseph's 26th Birthday Bash — What Are You Bringing?</title>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
+<style>
+  :root{
+    --ink:#14171A;
+    --accent:#2F5EFF;
+    --mint:#0EB39E;
+    --paper:#F7F7F5;
+    --panel:#FFFFFF;
+    --line: rgba(20,23,26,0.12);
+    --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(rgba(20,23,26,0.10) 1px, transparent 1px),
+      var(--paper);
+    background-size: 20px 20px;
+    color:var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    min-height:100vh;
+    padding:28px 16px 60px;
+  }
+  .wrap{ max-width:520px; margin:0 auto; }
+
+  header{ margin-bottom:22px; }
+  h1{
+    font-weight:800;
+    font-size:34px;
+    line-height:1.08;
+    margin:0 0 8px;
+    letter-spacing:-0.02em;
+  }
+  h1 span{
+    background: linear-gradient(180deg, transparent 60%, rgba(47,94,255,0.22) 60%);
+  }
+  .sub{ font-size:15px; color:rgba(20,23,26,0.6); margin:0; }
+  .sub strong{ color:var(--accent); font-weight:800; font-size:1.05em; }
+
+  form{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:20px;
+    margin-bottom:28px;
+  }
+  label{
+    display:block;
+    font-family:var(--mono);
+    font-size:11px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:rgba(20,23,26,0.55);
+    margin-bottom:6px;
+  }
+  .field{ margin-bottom:16px; }
+  input[type=text]{
+    width:100%;
+    padding:11px 12px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    font-size:15px;
+    font-family:inherit;
+    background:var(--paper);
+  }
+  input[type=text]:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+
+  .cat-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+  }
+  .cat-btn{
+    border:1px solid var(--line);
+    background:var(--paper);
+    border-radius:6px;
+    padding:10px 6px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+    text-align:center;
+    transition:border-color 0.1s ease;
+  }
+  .cat-btn:hover{ border-color:var(--accent); }
+  .cat-btn.active{
+    background:rgba(47,94,255,0.08);
+    color:var(--accent);
+    border-color:var(--accent);
+  }
+
+  button.submit{
+    width:100%;
+    margin-top:18px;
+    padding:13px;
+    background:var(--accent);
+    color:white;
+    border:none;
+    border-radius:6px;
+    font-size:15px;
+    font-weight:700;
+    letter-spacing:0.01em;
+    cursor:pointer;
+  }
+  button.submit:hover{ background:#1E4BE0; }
+  button.submit:disabled{ opacity:0.5; cursor:not-allowed; }
+
+  .cancel-edit{
+    display:block;
+    text-align:center;
+    margin-top:10px;
+    font-family:var(--mono);
+    font-size:12px;
+    color:rgba(20,23,26,0.55);
+    text-decoration:underline;
+    cursor:pointer;
+    background:none;
+    border:none;
+    width:100%;
+    padding:4px;
+  }
+
+  .status{ font-size:13px; margin-top:10px; text-align:center; min-height:16px; }
+  .status.ok{ color:var(--mint); font-weight:700; }
+  .status.err{ color:#E0433D; font-weight:700; }
+
+  .board-title{
+    font-weight:800;
+    font-size:19px;
+    margin:0 0 14px;
+    letter-spacing:-0.01em;
+  }
+  .categories{ display:flex; flex-direction:column; gap:10px; }
+  .cat-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    overflow:hidden;
+  }
+  .cat-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:11px 14px;
+    border-bottom:1px solid var(--line);
+  }
+  .cat-head .name{ display:flex; align-items:center; gap:8px; font-family:var(--mono); font-weight:600; font-size:13px; letter-spacing:0.02em; }
+  .cat-head .idx{ color:var(--accent); font-weight:700; }
+  .cat-head .count{
+    font-family:var(--mono);
+    font-size:12px;
+    color:rgba(20,23,26,0.5);
+  }
+  .cat-items{ padding:6px 14px 10px; }
+  .item-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding:8px 0;
+    border-bottom:1px solid var(--line);
+    font-size:14px;
+  }
+  .item-row:last-child{ border-bottom:none; }
+  .item-row .info{ flex:1; min-width:0; }
+  .item-row .thing{ font-weight:600; display:block; }
+  .item-row .who{ font-family:var(--mono); color:rgba(20,23,26,0.5); font-size:12px; }
+  .item-row .row-actions{ display:flex; gap:6px; flex-shrink:0; }
+  .row-btn{
+    border:none;
+    background:none;
+    cursor:pointer;
+    font-size:13px;
+    padding:3px 6px;
+    border-radius:5px;
+    color:rgba(20,23,26,0.4);
+  }
+  .row-btn:hover{ background:var(--line); color:var(--ink); }
+  .row-btn.delete:hover{ color:#E0433D; }
+  .row-btn.edit:hover{ color:var(--accent); }
+  .empty{ font-family:var(--mono); color:rgba(20,23,26,0.4); font-size:12.5px; padding:10px 0; }
+
+  footer{ text-align:center; margin-top:24px; font-family:var(--mono); font-size:11px; color:rgba(20,23,26,0.4); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Joseph's <span>26th</span> Birthday Bash</h1>
+    <p class="sub">A <strong>Los Idiots</strong> production — add your name and what you've got. Everyone can see the list update below. No flaking.</p>
+  </header>
+
+  <form id="signupForm">
+    <div class="field">
+      <label for="nameInput">Your name</label>
+      <input type="text" id="nameInput" placeholder="e.g. Isaac" autocomplete="off" required maxlength="40">
+    </div>
+
+    <div class="field">
+      <label>Category</label>
+      <div class="cat-grid" id="catGrid">
+        <div class="cat-btn" data-cat="Chips">Chips</div>
+        <div class="cat-btn" data-cat="Alcohol">Alcohol</div>
+        <div class="cat-btn" data-cat="Drinks">Drinks</div>
+        <div class="cat-btn" data-cat="Snacks">Snacks</div>
+        <div class="cat-btn" data-cat="Other Food">Other Food</div>
+        <div class="cat-btn" data-cat="Other">Other</div>
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom:0;">
+      <label for="itemInput">What exactly</label>
+      <input type="text" id="itemInput" placeholder="e.g. Tostitos + guac" autocomplete="off" required maxlength="60">
+    </div>
+
+    <button type="submit" class="submit" id="submitBtn">Add to the list</button>
+    <button type="button" class="cancel-edit" id="cancelEditBtn" style="display:none;">Cancel edit</button>
+    <div class="status" id="status"></div>
+  </form>
+
+  <h2 class="board-title">The list so far</h2>
+  <div class="categories" id="board"></div>
+
+  <footer>Shared with everyone who has this link · last updated live</footer>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDkgd2NKk7ycJ0Rvn39ro7m9nyWDS2UMVo",
+  authDomain: "th-birthday-bash-21445.firebaseapp.com",
+  databaseURL: "https://th-birthday-bash-21445-default-rtdb.firebaseio.com",
+  projectId: "th-birthday-bash-21445",
+  storageBucket: "th-birthday-bash-21445.firebasestorage.app",
+  messagingSenderId: "18124356014",
+  appId: "1:18124356014:web:b51d94daa1d96c9c48703f"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const entriesRef = db.ref('entries');
+
+const CATEGORIES = ["Chips","Alcohol","Drinks","Snacks","Other Food","Other"];
+let selectedCat = null;
+let entries = []; // each entry: { key, name, item, category, ts }
+let editingKey = null;
+
+const catGrid = document.getElementById('catGrid');
+const form = document.getElementById('signupForm');
+const statusEl = document.getElementById('status');
+const submitBtn = document.getElementById('submitBtn');
+const cancelEditBtn = document.getElementById('cancelEditBtn');
+const nameInput = document.getElementById('nameInput');
+const itemInput = document.getElementById('itemInput');
+const board = document.getElementById('board');
+
+catGrid.addEventListener('click', (e) => {
+  const btn = e.target.closest('.cat-btn');
+  if(!btn) return;
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedCat = btn.dataset.cat;
+});
+
+function selectCategory(cat){
+  document.querySelectorAll('.cat-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.cat === cat);
+  });
+  selectedCat = cat;
+}
+
+function startEdit(key){
+  const entry = entries.find(e => e.key === key);
+  if(!entry) return;
+  editingKey = key;
+  nameInput.value = entry.name;
+  itemInput.value = entry.item;
+  selectCategory(entry.category);
+  submitBtn.textContent = 'Save changes';
+  cancelEditBtn.style.display = 'block';
+  statusEl.textContent = '';
+  statusEl.className = 'status';
+  form.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function stopEdit(){
+  editingKey = null;
+  form.reset();
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  selectedCat = null;
+  submitBtn.textContent = 'Add to the list';
+  cancelEditBtn.style.display = 'none';
+}
+
+cancelEditBtn.addEventListener('click', stopEdit);
+
+async function deleteEntry(key){
+  if(!confirm('Remove this item from the list?')) return;
+  try{
+    await entriesRef.child(key).remove();
+    if(editingKey === key) stopEdit();
+  }catch(err){
+    statusEl.textContent = 'Could not remove that — try again';
+    statusEl.className = 'status err';
+  }
+}
+
+function renderBoard(){
+  board.innerHTML = '';
+  CATEGORIES.forEach((cat, idx) => {
+    const items = entries.filter(e => e.category === cat);
+    const card = document.createElement('div');
+    card.className = 'cat-card';
+    const num = String(idx + 1).padStart(2, '0');
+    card.innerHTML = `
+      <div class="cat-head">
+        <span class="name"><span class="idx">${num}</span>${cat}</span>
+        <span class="count">${items.length} item${items.length === 1 ? '' : 's'}</span>
+      </div>
+      <div class="cat-items">
+        ${items.length === 0
+          ? '<div class="empty">// nobody yet — could be you</div>'
+          : items.map(i => `
+            <div class="item-row">
+              <span class="info">
+                <span class="thing">${escapeHtml(i.item)}</span>
+                <span class="who">${escapeHtml(i.name)}</span>
+              </span>
+              <span class="row-actions">
+                <button class="row-btn edit" data-key="${i.key}" title="Edit">✎</button>
+                <button class="row-btn delete" data-key="${i.key}" title="Remove">✕</button>
+              </span>
+            </div>`).join('')}
+      </div>
+    `;
+    board.appendChild(card);
+  });
+
+  board.querySelectorAll('.row-btn.edit').forEach(b => {
+    b.addEventListener('click', () => startEdit(b.dataset.key));
+  });
+  board.querySelectorAll('.row-btn.delete').forEach(b => {
+    b.addEventListener('click', () => deleteEntry(b.dataset.key));
+  });
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// Realtime listener — updates instantly for everyone, no polling needed
+entriesRef.on('value', (snapshot) => {
+  const val = snapshot.val() || {};
+  entries = Object.keys(val).map(key => ({ key, ...val[key] }));
+  entries.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  renderBoard();
+}, (err) => {
+  statusEl.textContent = 'Could not connect — check your connection';
+  statusEl.className = 'status err';
+});
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = nameInput.value.trim();
+  const item = itemInput.value.trim();
+
+  if(!selectedCat){
+    statusEl.textContent = 'Pick a category first';
+    statusEl.className = 'status err';
+    return;
+  }
+  if(!name || !item){
+    statusEl.textContent = 'Fill in your name and what you\'re bringing';
+    statusEl.className = 'status err';
+    return;
+  }
+
+  const isEdit = editingKey !== null;
+  submitBtn.disabled = true;
+  statusEl.textContent = isEdit ? 'Saving...' : 'Adding...';
+  statusEl.className = 'status';
+
+  try{
+    if(isEdit){
+      await entriesRef.child(editingKey).update({ name, item, category: selectedCat });
+    }else{
+      await entriesRef.push({ name, item, category: selectedCat, ts: Date.now() });
+    }
+
+    statusEl.textContent = isEdit ? `Updated "${item}" ✓` : `Added "${item}" for ${name} ✓`;
+    statusEl.className = 'status ok';
+    stopEdit();
+  }catch(err){
+    statusEl.textContent = 'Something went wrong — try again';
+    statusEl.className = 'status err';
+  }finally{
+    submitBtn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
